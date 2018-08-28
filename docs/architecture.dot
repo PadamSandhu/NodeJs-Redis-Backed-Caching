@@ -1,0 +1,53 @@
+digraph RedisCaching {
+  rankdir=TB;
+  splines=ortho;
+  forcelabels=true;
+  bgcolor="#ffffff";
+  pad="0.35";
+  nodesep=0.85;
+  ranksep=0.75;
+  fontname="Arial";
+  node [fontname="Arial", fontsize=10.5, style=filled, fillcolor="#ffffff", color="#374151", fontcolor="#111111", penwidth=1.4];
+  edge [fontname="Arial", fontsize=8.5, color="#374151", fontcolor="#111111"];
+
+  subgraph cluster_express {
+    label="Express API + Route Middlewares";
+    labeljust="l";
+    margin="18";
+    style="solid";
+    color="#16a34a";
+    fontcolor="#14532d";
+    fontsize=11;
+
+    req [shape=box, fillcolor="#f8fafc", color="#475569", label="Client Request\nGET / POST /api/blogs"];
+    auth [shape=box, fillcolor="#f0fdf4", color="#16a34a", label="requireLogin\n(Passport Session)"];
+    clean [shape=box, fillcolor="#fef2f2", color="#dc2626", fontcolor="#7f1d1d", label="cleanCache\n(Post-Write Hook)"];
+  }
+
+  subgraph cluster_cache {
+    label="Mongoose Cache-Aside Layer (services/cache.js)";
+    labeljust="l";
+    margin="18";
+    style="dashed,filled";
+    fillcolor="#f0fdf4";
+    color="#16a34a";
+    fontcolor="#14532d";
+    fontsize=11;
+
+    cache_op [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#16a34a", label="Query.prototype.cache({key})\nNormalized Key: collection + op + sorted filters"];
+    mongo [shape=cylinder, fillcolor="#ffffff", color="#16a34a", fontcolor="#14532d", label="MongoDB\n(Blog / User Models)"];
+    redis [shape=cylinder, fillcolor="#fef2f2", color="#dc2626", fontcolor="#7f1d1d", label="Redis Cache\n(HGET / HSET + TTL)"];
+    hydrate [shape=note, fillcolor="#ffffff", color="#16a34a", label="Hydrate Cached JSON\n-> Mongoose Models"];
+  }
+
+  req -> auth [weight=5];
+  auth -> cache_op [xlabel="GET /api/blogs  ", weight=5];
+  auth -> mongo [xlabel="POST /api/blogs  "];
+  mongo -> clean [xlabel="  save ok", constraint=false];
+  clean -> redis [xlabel="  DEL user hash", color="#dc2626", fontcolor="#991b1b"];
+
+  cache_op -> redis [xlabel="HGET  ", color="#dc2626", fontcolor="#991b1b"];
+  redis -> hydrate [xlabel="  HIT", color="#16a34a", fontcolor="#15803d"];
+  cache_op -> mongo [xlabel="MISS  ", style=dashed, color="#16a34a"];
+  mongo -> redis [xlabel="HSET + EXPIRE", style=dashed, color="#dc2626", fontcolor="#991b1b"];
+}
